@@ -1,0 +1,39 @@
+resources:
+  jobs:
+    batch_inference_pipeline:
+      name: ${bundle.target}-${bundle.name}-batch-inference
+      description: Scheduled batch scoring job using the approved production model alias.
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      tags:
+        environment: ${var.current_environment}
+        mlops_stage: batch-inference
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - -r ../requirements.txt
+      schedule:
+        quartz_cron_expression: ${var.batch_inference_cron}
+        timezone_id: UTC
+        pause_status: PAUSED
+      tasks:
+        - task_key: batch_score
+          environment_key: default
+          timeout_seconds: 3600
+          max_retries: 1
+          min_retry_interval_millis: 300000
+          retry_on_timeout: true
+          spark_python_task:
+            python_file: ../src/batch_inference/score.py
+            parameters:
+              - --input-table
+              - ${var.batch_input_table}
+              - --output-table
+              - ${var.batch_output_table}
+              - --model-name
+              - ${var.model_registry_catalog}.${var.model_registry_schema}.${var.model_name}

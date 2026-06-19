@@ -1,0 +1,81 @@
+bundle:
+  name: dab-mlops-pipeline
+
+variables:
+  experiment_name:
+    description: MLflow experiment name.
+    default: /Users/${workspace.current_user.userName}/${bundle.target}/dab-mlops-experiment
+  model_name:
+    description: Registered model name.
+    default: dab-mlops-model
+  model_registry_catalog:
+    description: Unity Catalog for model registration.
+    default: mlops
+  model_registry_schema:
+    description: Unity Catalog schema for model registration.
+    default: model_factory
+  validation_threshold:
+    description: Minimum accuracy required to register a model.
+    default: "0.80"
+  promotion_strategy:
+    description: Promotion mode for the target environment.
+    default: candidate
+  current_environment:
+    description: Logical environment name.
+    default: dev
+  model_serving_endpoint:
+    description: Endpoint name used for online inference.
+    default: dab-mlops-serving-endpoint
+  batch_input_table:
+    description: Source table for batch inference.
+    default: mlops.scoring.input_requests
+  batch_output_table:
+    description: Target table for batch inference predictions.
+    default: mlops.scoring.output_predictions
+  alert_email:
+    description: Email used for job failure notifications.
+    default: mlops-alerts@example.com
+  monitoring_cron:
+    description: Quartz cron for monitoring workflow.
+    default: 0 0 6 * * ?
+  batch_inference_cron:
+    description: Quartz cron for batch inference workflow.
+    default: 0 0 2 * * ?
+  training_input_table:
+    description: Unity Catalog table with savings cashflow training data.
+    default: mlops.training.savings_cashflow
+  training_target_column:
+    description: Target column name for savings cashflow prediction.
+    default: savings_cashflow
+
+include:
+  - assets/*.yml
+
+targets:
+  dev:
+    default: true
+    workspace:
+      host: https://dbc-a2b9471c-0cac.cloud.databricks.com/
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      current_environment: dev
+      promotion_strategy: candidate
+      validation_threshold: "0.75"
+
+  pre-prod:
+    workspace:
+      host: https://adb-your-preprod-workspace.azuredatabricks.net
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      current_environment: pre-prod
+      promotion_strategy: candidate
+      validation_threshold: "0.80"
+
+  prod:
+    workspace:
+      host: https://adb-your-prod-workspace.azuredatabricks.net
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      current_environment: prod
+      promotion_strategy: challenger
+      validation_threshold: "0.85"

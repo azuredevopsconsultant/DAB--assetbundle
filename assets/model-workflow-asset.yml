@@ -1,0 +1,97 @@
+resources:
+  jobs:
+    ml_training_pipeline:
+      name: ${bundle.target}-${bundle.name}-model-pipeline
+      description: End-to-end MLflow training, validation, registration, and controlled promotion pipeline.
+      max_concurrent_runs: 1
+      timeout_seconds: 14400
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      tags:
+        environment: ${var.current_environment}
+        promotion_strategy: ${var.promotion_strategy}
+        mlops_stage: training
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - -r ../requirements.txt
+      schedule:
+        quartz_cron_expression: 0 0 1 * * ?
+        timezone_id: UTC
+        pause_status: PAUSED
+      tasks:
+        - task_key: train_model
+          environment_key: default
+          timeout_seconds: 7200
+          max_retries: 1
+          min_retry_interval_millis: 300000
+          retry_on_timeout: true
+          notebook_task:
+            notebook_path: ../notebooks/training/savings_cashflow_train.ipynb
+            base_parameters:
+              input_table: ${var.training_input_table}
+              target_column: ${var.training_target_column}
+              environment: ${var.current_environment}
+              model_name: ${var.model_registry_catalog}.${var.model_registry_schema}.${var.model_name}
+              output_dir: /dbfs/tmp/${bundle.name}/${bundle.target}
+        - task_key: validate_model
+          depends_on:
+            - task_key: train_model
+          environment_key: default
+          timeout_seconds: 3600
+          max_retries: 1
+          min_retry_interval_millis: 300000
+          retry_on_timeout: true
+          notebook_task:
+            notebook_path: ../notebooks/validation/savings_cashflow_validate.ipynb
+            base_parameters:
+              metadata_path: /dbfs/tmp/${bundle.name}/${bundle.target}/trained_model.json
+              threshold: ${var.validation_threshold}
+              promotion_strategy: ${var.promotion_strategy}
+        - task_key: compare_with_champion
+          depends_on:
+            - task_key: validate_model
+          environment_key: default
+          timeout_seconds: 1800
+          spark_python_task:
+            python_file: ../src/validation/compare_with_champion.py
+            parameters:
+              - --validation-report
+              - /dbfs/tmp/${bundle.name}/${bundle.target}/validation_report.json
+              - --promotion-strategy
+              - ${var.promotion_strategy}
+        - task_key: register_model
+          depends_on:
+            - task_key: compare_with_champion
+          environment_key: default
+          timeout_seconds: 1800
+          spark_python_task:
+            python_file: ../src/deployment/register_model.py
+            parameters:
+              - --metadata-path
+              - /dbfs/tmp/${bundle.name}/${bundle.target}/trained_model.json
+              - --validation-report
+              - /dbfs/tmp/${bundle.name}/${bundle.target}/validation_report.json
+              - --comparison-report
+              - /dbfs/tmp/${bundle.name}/${bundle.target}/comparison_report.json
+              - --model-name
+              - ${var.model_registry_catalog}.${var.model_registry_schema}.${var.model_name}
+              - --promotion-strategy
+              - ${var.promotion_strategy}
+        - task_key: deploy_model
+          depends_on:
+            - task_key: register_model
+          environment_key: default
+          timeout_seconds: 1800
+          spark_python_task:
+            python_file: ../src/deployment/deploy_model.py
+            parameters:
+              - --registration-path
+              - /dbfs/tmp/${bundle.name}/${bundle.target}/registered_model.json
+              - --target-environment
+              - ${var.current_environment}
+              - --endpoint-name
+              - ${var.model_serving_endpoint}

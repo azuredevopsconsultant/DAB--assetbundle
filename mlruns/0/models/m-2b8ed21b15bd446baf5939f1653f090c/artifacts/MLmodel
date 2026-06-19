@@ -1,0 +1,19 @@
+artifact_path: file:C:/Users/velmu/Downloads/DABAsset/mlruns/0/models/m-2b8ed21b15bd446baf5939f1653f090c/artifacts
+flavors:
+  python_function:
+    cloudpickle_version: 3.1.2
+    code: null
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pyfunc.model
+    python_model: python_model.pkl
+    python_version: 3.14.4
+    streamable: false
+mlflow_version: 3.12.0
+model_id: m-2b8ed21b15bd446baf5939f1653f090c
+model_size_bytes: 148
+model_uuid: m-2b8ed21b15bd446baf5939f1653f090c
+prompts: null
+run_id: eeb4fe3f396f4ef6bfcf0e8a69f6fc50
+utc_time_created: '2026-06-19 17:19:27.318014'

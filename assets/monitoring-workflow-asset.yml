@@ -1,0 +1,37 @@
+resources:
+  jobs:
+    monitoring_pipeline:
+      name: ${bundle.target}-${bundle.name}-monitoring
+      description: Scheduled monitoring job for drift, quality, and operational health checks.
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      tags:
+        environment: ${var.current_environment}
+        mlops_stage: monitoring
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - -r ../requirements.txt
+      schedule:
+        quartz_cron_expression: ${var.monitoring_cron}
+        timezone_id: UTC
+        pause_status: PAUSED
+      tasks:
+        - task_key: monitor_model
+          environment_key: default
+          timeout_seconds: 3600
+          max_retries: 1
+          min_retry_interval_millis: 300000
+          retry_on_timeout: true
+          spark_python_task:
+            python_file: ../src/monitoring/monitor.py
+            parameters:
+              - --model-name
+              - ${var.model_registry_catalog}.${var.model_registry_schema}.${var.model_name}
+              - --environment
+              - ${var.current_environment}

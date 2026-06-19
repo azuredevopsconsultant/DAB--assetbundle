@@ -1,0 +1,28 @@
+name: Deploy Pre-Prod
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy-preprod:
+    runs-on: ubuntu-latest
+    environment: pre-prod
+
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST_PREPROD }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_PREPROD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate bundle
+        run: databricks bundle validate --target pre-prod
+
+      - name: Deploy bundle
+        run: databricks bundle deploy --target pre-prod
