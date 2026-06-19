@@ -7,3 +7,7 @@ build/
 *.pyo
 *.pyd
 .databricks/
+mlruns/
+mlflow.db
+artifacts/
+*.pkl
